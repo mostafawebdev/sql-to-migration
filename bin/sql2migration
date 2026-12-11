@@ -1,0 +1,107 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use SqlToMigration\Generate\SchemaConverter;
+
+require __DIR__ . '/../bootstrap.php';
+
+$arguments = array_slice($argv, 1);
+$options = ['out' => null, 'print' => false, 'timestamp' => null, 'help' => false];
+$file = null;
+
+foreach ($arguments as $argument) {
+    if ($argument === '--help' || $argument === '-h') {
+        $options['help'] = true;
+        continue;
+    }
+    if ($argument === '--print') {
+        $options['print'] = true;
+        continue;
+    }
+    if (str_starts_with($argument, '--out=')) {
+        $options['out'] = substr($argument, 6);
+        continue;
+    }
+    if (str_starts_with($argument, '--timestamp=')) {
+        $options['timestamp'] = substr($argument, 12);
+        continue;
+    }
+    if ($file === null) {
+        $file = $argument;
+        continue;
+    }
+    fwrite(STDERR, "Unexpected argument: {$argument}\n");
+    exit(2);
+}
+
+if ($options['help'] || $file === null) {
+    $usage = <<<TXT
+    sql2migration - turn MySQL CREATE TABLE statements into Laravel migrations
+
+    Usage:
+      php bin/sql2migration schema.sql                 show what would be written
+      php bin/sql2migration schema.sql --out=database/migrations
+      php bin/sql2migration schema.sql --print         print the migration code
+      php bin/sql2migration - < schema.sql             read from stdin
+      php bin/sql2migration schema.sql --timestamp=2026_01_01_000000
+
+    TXT;
+    fwrite($options['help'] ? STDOUT : STDERR, $usage . "\n");
+    exit($options['help'] ? 0 : 2);
+}
+
+$sql = $file === '-' ? stream_get_contents(STDIN) : @file_get_contents($file);
+
+if ($sql === false || trim((string) $sql) === '') {
+    fwrite(STDERR, "Could not read SQL from {$file}\n");
+    exit(1);
+}
+
+$result = (new SchemaConverter())->convert((string) $sql, $options['timestamp']);
+
+if ($result->isEmpty()) {
+    foreach ($result->warnings as $warning) {
+        fwrite(STDERR, $warning . "\n");
+    }
+    exit(1);
+}
+
+if ($options['out'] !== null) {
+    if (!is_dir($options['out']) && !mkdir($options['out'], 0775, true) && !is_dir($options['out'])) {
+        fwrite(STDERR, "Could not create {$options['out']}\n");
+        exit(1);
+    }
+
+    foreach ($result->migrations as $migration) {
+        $path = rtrim($options['out'], '/') . '/' . $migration['filename'];
+        file_put_contents($path, $migration['code']);
+        printf("wrote %s\n", $path);
+    }
+} else {
+    foreach ($result->migrations as $migration) {
+        printf("%s  (%s)\n", $migration['filename'], $migration['table']);
+    }
+}
+
+if ($options['print']) {
+    foreach ($result->migrations as $migration) {
+        printf("\n===== %s =====\n%s", $migration['filename'], $migration['code']);
+    }
+}
+
+printf(
+    "\n%d table%s from %d statement%s (%d skipped).\n",
+    count($result->migrations),
+    count($result->migrations) === 1 ? '' : 's',
+    $result->statements,
+    $result->statements === 1 ? '' : 's',
+    $result->skippedStatements,
+);
+
+foreach ($result->warnings as $warning) {
+    printf("  note: %s\n", $warning);
+}
+
+exit(0);
