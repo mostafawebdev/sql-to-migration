@@ -1,0 +1,23 @@
+{
+  "name": "mostafawebdev/sql-to-migration",
+  "description": "Turn MySQL CREATE TABLE statements into Laravel migration files.",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.4"
+  },
+  "suggest": {
+    "ext-zip": "Lets the web page hand back every migration as one zip file."
+  },
+  "autoload": {
+    "psr-4": {
+      "SqlToMigration\\": "src/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  }
+}
