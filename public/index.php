@@ -58,7 +58,9 @@ $sql = '';
 $result = null;
 $error = null;
 $fileName = null;
-$examplePath = __DIR__ . '/../examples/shop.sql';
+$examplePath = is_file(__DIR__ . '/../examples/shop.sql')
+    ? __DIR__ . '/../examples/shop.sql'
+    : __DIR__ . '/examples/shop.sql';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sql = isset($_POST['sql']) && is_string($_POST['sql']) ? $_POST['sql'] : '';
